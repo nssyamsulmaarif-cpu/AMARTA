@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>RSTN TJOKRONEGORO - Dashboard</title>
+  
+  <!-- Tailwind & FontAwesome -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Library QR Code untuk Kartu ID -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f4f7fb; }
+    
+    /* Boxora Modern Light Theme */
+    .hero-gradient { background: linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%); }
+    .glass-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.6); }
+    ::-webkit-scrollbar { width: 0px; background: transparent; }
+    
+    /* Bottom Nav Dock */
+    .bottom-dock {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      width: 90%; max-width: 400px;
+      background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(15px);
+      border-radius: 30px; padding: 10px 20px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+      display: flex; justify-content: space-between; align-items: center; z-index: 50;
+    }
+    .nav-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 50px; height: 50px; color: #64748b; font-size: 10px; font-weight: 500; transition: all 0.3s; }
+    .nav-btn i { font-size: 18px; margin-bottom: 4px; transition: all 0.3s; }
+    .nav-btn.active { color: #3b82f6; }
+    .nav-btn.active i { transform: translateY(-2px); }
+    
+    .fab-scan {
+      width: 56px; height: 56px; border-radius: 50%;
+      background: #3b82f6; color: white;
+      display: flex; justify-content: center; align-items: center;
+      font-size: 24px; box-shadow: 0 8px 20px rgba(59, 130, 246, 0.4);
+      transform: translateY(-15px); border: 4px solid #f4f7fb;
+      transition: all 0.3s;
+    }
+    .fab-scan:hover { transform: translateY(-18px) scale(1.05); }
+
+    /* Modals & Toasts */
+    .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-100px); opacity: 0; transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55); z-index: 100; }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    
+    .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 99; opacity: 0; transition: opacity 0.3s; }
+    .modal-overlay.show { display: flex; opacity: 1; }
+    .modal-content { transform: scale(0.9); transition: transform 0.3s; }
+    .modal-overlay.show .modal-content { transform: scale(1); }
+
+    /* Digital ID Card (Premium Dark) */
+    .id-card-container {
+      background: #1e293b; border-radius: 20px; padding: 24px; color: white; position: relative; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+    }
+    .id-card-bg-shape { position: absolute; top: -50px; right: -50px; width: 150px; height: 150px; background: rgba(59, 130, 246, 0.3); border-radius: 50%; filter: blur(40px); }
+  </style>
+</head>
+<body class="text-slate-800 pb-28">
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="toast flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-900/95 backdrop-blur-md text-white shadow-xl max-w-[90%] w-max">
+    <div id="toast-icon" class="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center"><i class="fa-solid fa-info text-sm"></i></div>
+    <div><p id="toast-title" class="text-xs font-bold text-slate-200">Notifikasi</p><p id="toast-msg" class="text-sm font-medium">Pesan</p></div>
+  </div>
+
+  <!-- MODAL PIN ADMIN -->
+  <div id="pin-modal" class="modal-overlay">
+    <div class="modal-content glass-card p-6 rounded-3xl max-w-[300px] w-full mx-4 shadow-2xl relative">
+      <button onclick="closePinModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+      <div class="text-center mb-5">
+        <div class="w-12 h-12 bg-blue-100 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-3 text-xl"><i class="fa-solid fa-lock"></i></div>
+        <h3 class="font-bold text-slate-800">Otorisasi Admin</h3>
+        <p class="text-xs text-slate-500">Masukkan PIN (Default: 1234)</p>
+      </div>
+      <input type="password" id="pin-input" placeholder="••••" class="w-full text-center text-2xl tracking-[0.5em] font-bold bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 mb-4 focus:outline-none focus:border-blue-400">
+      <button onclick="handlePinSubmit()" class="w-full bg-blue-500 text-white font-semibold rounded-xl py-3 hover:bg-blue-600 transition-colors">Buka Akses</button>
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <header class="w-full max-w-md mx-auto px-4 py-5 flex justify-between items-center z-10 relative">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-blue-500 text-white flex items-center justify-center shadow-lg shadow-blue-500/30">
+        <i class="fa-solid fa-hospital text-lg"></i>
+      </div>
+      <div>
+        <h1 class="text-[13px] font-black text-slate-800 tracking-tight leading-none mb-0.5">RSTN TJOKRONEGORO</h1>
+        <p class="text-[10px] font-medium text-slate-500">Kamar Operasi & Absensi</p>
+      </div>
+    </div>
+    <div class="flex gap-2">
+      <button onclick="switchTab('auth')" title="Profil Saya" class="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-sm hover:bg-slate-800 transition-all">
+        <i class="fa-solid fa-user text-xs"></i>
+      </button>
+      <button onclick="refreshData()" title="Refresh Data" class="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-600 flex items-center justify-center shadow-sm hover:bg-slate-50 transition-all">
+        <i class="fa-solid fa-rotate text-xs"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="w-full max-w-md mx-auto px-4 space-y-4">
+    
+    <!-- 1. VIEW DISPLAY (DASHBOARD) -->
+    <section id="view-display" class="space-y-4">
+      <!-- WIDGET HERO (Pindah ke dalam view-display agar hilang saat klik menu lain) -->
+      <div class="hero-gradient rounded-3xl p-5 text-white shadow-xl shadow-blue-500/20 relative overflow-hidden">
+        <div class="absolute -right-6 -bottom-6 w-32 h-32 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
+        <div class="absolute right-12 -top-10 w-24 h-24 rounded-full bg-blue-400/20 blur-lg pointer-events-none"></div>
+
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-blue-100 opacity-90">Hari Ini</span>
+            <p class="text-sm font-bold text-white" id="today-date-str">Memuat...</p>
+          </div>
+          <span class="text-[11px] px-2.5 py-1 rounded-full bg-white/20 backdrop-blur border border-white/20 font-medium">
+            <i id="live-indicator" class="fa-solid fa-circle text-[8px] text-emerald-300 mr-1 transition-colors duration-500"></i> Live Sync
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div class="bg-white/15 backdrop-blur-md rounded-2xl p-3 border border-white/10">
+            <p class="text-[11px] text-blue-100">Kamar Sedang Operasi</p>
+            <p class="text-2xl font-black text-white mt-0.5" id="hero-operating-count">0</p>
+          </div>
+          <div class="bg-white/15 backdrop-blur-md rounded-2xl p-3 border border-white/10">
+            <p class="text-[11px] text-blue-100">Petugas Hadir</p>
+            <p class="text-2xl font-black text-white mt-0.5" id="hero-present-count">0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- List Kamar -->
+      <div class="flex items-center justify-between pt-1">
+        <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-bed-pulse text-blue-500"></i> Status Kamar Operasi
+        </h2>
+      </div>
+      <div id="room-grid" class="grid grid-cols-1 gap-3"></div>
+
+      <!-- Jadwal Petugas -->
+      <div class="flex items-center justify-between pt-4">
+        <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-user-doctor text-blue-500"></i> Kehadiran Petugas
+        </h2>
+      </div>
+      <div class="glass-card rounded-2xl overflow-hidden shadow-sm border border-slate-100">
+        <div class="p-3 bg-white border-b border-slate-100">
+          <div class="relative">
+            <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input type="text" id="search-input" onkeyup="handleSearch()" placeholder="Cari nama / ID..." class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-blue-400">
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-50 text-slate-500">
+              <tr>
+                <th class="px-3 py-2.5">Petugas</th>
+                <th class="px-3 py-2.5">Peran</th>
+                <th class="px-3 py-2.5">Kamar</th>
+                <th class="px-3 py-2.5 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody id="schedule-table-body" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+        <div class="p-2 bg-white flex justify-between items-center text-[10px] text-slate-500 border-t border-slate-100">
+          <button onclick="changePage(-1)" class="px-2 py-1 hover:bg-slate-50 rounded"><i class="fa-solid fa-chevron-left"></i></button>
+          <span id="page-info">Hal 1 dari 1</span>
+          <button onclick="changePage(1)" class="px-2 py-1 hover:bg-slate-50 rounded"><i class="fa-solid fa-chevron-right"></i></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. VIEW JADWAL PASIEN -->
+    <section id="view-jadwal" class="hidden space-y-4">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-lg font-bold text-slate-800">Rencana Operasi</h2>
+        <span class="text-xs bg-blue-100 text-blue-600 px-2 py-1 rounded-lg font-semibold" id="total-pasien">0 Pasien</span>
+      </div>
+      <div class="relative mb-4">
+        <i class="fa-solid fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+        <input type="text" id="search-pasien" onkeyup="loadJadwalPasien()" placeholder="Cari nama, RM, atau tindakan..." class="w-full pl-10 pr-4 py-3 text-sm bg-white border border-slate-200 rounded-xl shadow-sm outline-none focus:border-blue-400">
+      </div>
+      <div id="patient-list" class="space-y-3"></div>
+    </section>
+
+    <!-- 3. VIEW REGISTRASI PASIEN -->
+    <section id="view-registrasi" class="hidden space-y-4">
+      <h2 class="text-lg font-bold text-slate-800 mb-2">Registrasi Operasi</h2>
+      <div class="glass-card p-5 rounded-2xl shadow-sm space-y-4">
+        <input type="text" id="reg-rm" placeholder="Nomor RM (Contoh: RM-88210)" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-blue-400">
+        <input type="text" id="reg-nama-pasien" placeholder="Nama Pasien" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-blue-400">
+        <div class="flex gap-3">
+           <input type="number" id="reg-umur" placeholder="Umur" class="w-1/2 border border-slate-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-blue-400">
+           <select id="reg-jk" class="w-1/2 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-600 outline-none focus:border-blue-400">
+             <option value="">Gender</option><option value="L">Laki-laki (L)</option><option value="P">Perempuan (P)</option>
+           </select>
+        </div>
+        <select id="reg-dokter" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-600 outline-none focus:border-blue-400"><option>Memuat Dokter...</option></select>
+        <textarea id="reg-tindakan" placeholder="Diagnosa / Rencana Tindakan" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm h-20 outline-none focus:border-blue-400"></textarea>
+        <select id="reg-ruangan" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-600 outline-none focus:border-blue-400"><option>Memuat Ruangan...</option></select>
+        <input type="time" id="reg-jam" class="w-full border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-600 outline-none focus:border-blue-400">
+        <button onclick="submitRegistrasiPasien()" class="w-full bg-blue-500 text-white rounded-xl py-3 text-sm font-semibold hover:bg-blue-600 transition-colors"><i class="fa-solid fa-save mr-2"></i> Simpan Registrasi</button>
+      </div>
+    </section>
+
+    <!-- 4. VIEW KONTROL ADMIN -->
+    <section id="view-admin" class="hidden space-y-4">
+      <div class="flex justify-between items-center mb-2">
+        <h2 class="text-lg font-bold text-slate-800">Kontrol Kamar</h2>
+        <button onclick="lockAdminSession()" class="text-xs bg-slate-200 text-slate-600 px-3 py-1.5 rounded-lg hover:bg-slate-300 transition-colors"><i class="fa-solid fa-lock mr-1"></i> Kunci</button>
+      </div>
+      <div id="admin-room-list" class="space-y-3"></div>
+    </section>
+
+    <!-- 5. VIEW SCANNER (GOOGLE LENS) -->
+    <section id="view-scanner" class="hidden space-y-4">
+      <div class="glass-card rounded-3xl p-6 text-center shadow-sm relative overflow-hidden border border-blue-100">
+        <div class="absolute inset-0 bg-blue-50/50"></div>
+        <div class="relative z-10">
+          <div class="w-16 h-16 bg-blue-100 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl shadow-inner">
+            <i class="fa-solid fa-camera-retro"></i>
+          </div>
+          <h3 class="text-lg font-bold text-slate-800 mb-2">Scan via Kamera HP</h3>
+          <p class="text-xs text-slate-500 mb-6 px-4">Gunakan Google Lens (Bawaan HP) untuk menscan Barcode/QR Code pada ID Petugas.</p>
+          <a href="intent://#Intent;scheme=googleapp;package=com.google.android.googlequicksearchbox;end" target="_blank" class="block w-full bg-blue-500 text-white font-semibold rounded-xl py-3 text-sm hover:bg-blue-600 transition-colors shadow-md shadow-blue-500/30 mb-4">
+            <i class="fa-solid fa-expand mr-2"></i> Buka Google Lens
+          </a>
+          <div class="text-xs text-slate-400 mb-4 relative flex items-center justify-center">
+            <hr class="w-full border-slate-200 absolute"><span class="bg-white px-2 relative z-10">ATAU INPUT MANUAL</span>
+          </div>
+          <div class="flex gap-2">
+            <input type="text" id="manual-id-input" placeholder="Masukkan ID (Mis: NRS-103)" class="flex-1 bg-white border border-slate-200 rounded-xl px-4 py-2 text-sm outline-none focus:border-blue-400">
+            <button onclick="handleManualAbsen()" class="bg-slate-800 text-white px-4 rounded-xl text-sm font-semibold hover:bg-slate-700 transition-colors"><i class="fa-solid fa-check"></i></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. VIEW AUTH (LOGIN / REGISTER) -->
+    <section id="view-auth" class="hidden space-y-4">
+      <div class="glass-card rounded-3xl p-6 shadow-sm border border-slate-100">
+         <div class="flex bg-slate-100 rounded-lg p-1 mb-6">
+            <button onclick="toggleAuth('login')" id="btn-tab-login" class="flex-1 py-2 text-sm font-semibold rounded-md bg-white shadow-sm text-slate-800 transition-all">Login</button>
+            <button onclick="toggleAuth('register')" id="btn-tab-register" class="flex-1 py-2 text-sm font-semibold rounded-md text-slate-500 transition-all">Registrasi</button>
+         </div>
+         
+         <div id="form-login">
+            <h3 class="text-lg font-bold text-slate-800 mb-1">Selamat Datang Kembali!</h3>
+            <p class="text-xs text-slate-500 mb-5">Silakan login untuk melihat ID Digital Anda.</p>
+            <input type="text" id="login-id" placeholder="ID Petugas atau Nama" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm mb-4 focus:outline-none focus:border-blue-400">
+            <button onclick="handleLogin()" class="w-full bg-slate-900 text-white font-semibold rounded-xl py-3 text-sm flex justify-center items-center gap-2 hover:bg-slate-800 transition-colors">
+               <i class="fa-solid fa-right-to-bracket"></i> Masuk Sekarang
+            </button>
+         </div>
+
+         <div id="form-register" class="hidden">
+            <h3 class="text-lg font-bold text-slate-800 mb-4">Buat Profil Baru</h3>
+            <div class="space-y-3">
+               <input type="text" id="reg-petugas-name" placeholder="Nama Lengkap" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-blue-400">
+               <input type="text" id="reg-petugas-address" placeholder="Alamat" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-blue-400">
+               <input type="date" id="reg-petugas-dob" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-500 outline-none focus:border-blue-400">
+               <select id="reg-petugas-role" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm text-slate-600 outline-none focus:border-blue-400">
+                  <option value="">Pilih Pekerjaan</option>
+                  <option value="Dokter">Dokter</option>
+                  <option value="Perawat">Perawat</option>
+                  <option value="Penata Anestesi">Penata Anestesi</option>
+               </select>
+               <input type="password" id="reg-petugas-pin" placeholder="Buat PIN Rahasia" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-blue-400">
+               <div>
+                 <label class="text-xs text-slate-500 mb-1 block">Upload Foto Wajah</label>
+                 <input type="file" id="reg-petugas-photo" accept="image/*" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+               </div>
+               <button onclick="handleRegister()" class="w-full bg-blue-500 text-white font-semibold rounded-xl py-3 mt-2 text-sm flex justify-center items-center gap-2 hover:bg-blue-600 transition-colors">
+                  <i class="fa-solid fa-user-check"></i> Daftar Sekarang
+               </button>
+            </div>
+         </div>
+      </div>
+    </section>
+
+    <!-- 7. VIEW DIGITAL ID CARD -->
+    <section id="view-idcard" class="hidden space-y-4">
+      <div class="flex justify-between items-center mb-2">
+        <h2 class="font-bold text-slate-800">Kartu Digital</h2>
+        <button onclick="logout()" class="text-xs text-red-500 font-semibold px-2 py-1 bg-red-50 rounded-lg hover:bg-red-100 transition-colors">Keluar Sesi</button>
+      </div>
+      
+      <div class="id-card-container mx-auto max-w-[340px]">
+        <div class="id-card-bg-shape"></div>
+        <div class="flex items-center gap-2 relative z-10 mb-6">
+           <div class="w-8 h-8 rounded-full bg-green-400 flex items-center justify-center text-slate-900 font-bold">
+             <i class="fa-solid fa-hospital text-sm"></i>
+           </div>
+           <span class="font-bold tracking-wide text-sm">RSTN Tjokronegoro</span>
+        </div>
+
+        <div class="flex justify-between items-start relative z-10 mb-6">
+           <div class="pr-2">
+             <p class="text-[10px] text-slate-400 uppercase tracking-wider mb-1" id="idcard-role">PEKERJAAN</p>
+             <h3 class="text-xl font-bold leading-tight text-white" id="idcard-name">Nama<br>Lengkap</h3>
+           </div>
+           <div class="w-16 h-16 rounded-lg overflow-hidden border-2 border-slate-600 bg-slate-800 flex-shrink-0">
+             <img id="idcard-photo" src="" class="w-full h-full object-cover">
+           </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-[10px] text-slate-400 relative z-10 mb-6 border-t border-slate-700 pt-4">
+           <div>
+             <p class="mb-1">ID Petugas</p>
+             <p class="text-white font-medium truncate" id="idcard-id">---</p>
+           </div>
+           <div>
+             <p class="mb-1">Tgl Lahir</p>
+             <p class="text-white font-medium truncate" id="idcard-dob">---</p>
+           </div>
+           <div>
+             <p class="mb-1">Alamat</p>
+             <p class="text-white font-medium truncate" id="idcard-address">---</p>
+           </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-4 flex flex-col items-center justify-center relative z-10">
+           <div id="qrcode-container" class="mb-2"></div>
+           <p class="text-slate-800 text-[10px] font-bold tracking-widest mt-1">SCAN UNTUK ABSENSI</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION DOCK -->
+  <nav class="bottom-dock">
+    <button class="nav-btn active" onclick="switchTab('display')" id="nav-display"><i class="fa-solid fa-house"></i><span>Utama</span></button>
+    <button class="nav-btn" onclick="switchTab('jadwal')" id="nav-jadwal"><i class="fa-solid fa-calendar-check"></i><span>Jadwal</span></button>
+    <button class="fab-scan" onclick="switchTab('scanner')" id="nav-scanner"><i class="fa-solid fa-qrcode"></i></button>
+    <button class="nav-btn" onclick="switchTab('registrasi')" id="nav-registrasi"><i class="fa-solid fa-user-plus"></i><span>Registrasi</span></button>
+    <button class="nav-btn" onclick="switchTab('admin')" id="nav-admin"><i class="fa-solid fa-sliders"></i><span>Kontrol</span></button>
+  </nav>
+
+  <script>
+    // --- STATE VARIABLES ---
+    let localKamarData = [];
+    let localJadwalData = [];
+    let localJadwalPasienData = [];
+    let currentPage = 1;
+    let totalPages = 1;
+    let limitPerPage = 5;
+    let isAdminAuthenticated = false;
+    let activeTab = 'display';
+    let autoRefreshInterval = null;
+    let loggedInUser = null;
+
+    // --- HELPER ENVIRONMENT ---
+    function isGoogleEnv() {
+      return typeof google !== 'undefined' && google.script && google.script.run;
+    }
+
+    const todayOptions = { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' };
+    document.getElementById('today-date-str').textContent = new Date().toLocaleDateString('id-ID', todayOptions);
+
+    // --- UI CONTROLLERS ---
+    function showToast(title, message, isSuccess = true) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-title').textContent = title;
+      document.getElementById('toast-msg').textContent = message;
+      
+      const icon = document.getElementById('toast-icon');
+      icon.className = `w-8 h-8 rounded-full flex items-center justify-center text-white ${isSuccess ? 'bg-emerald-500' : 'bg-red-500'}`;
+      icon.innerHTML = isSuccess ? '<i class="fa-solid fa-check text-sm"></i>' : '<i class="fa-solid fa-xmark text-sm"></i>';
+      
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    function switchTab(tabId) {
+      if (tabId === 'admin' && !isAdminAuthenticated) {
+        openPinModal();
+        return;
+      }
+      
+      if (tabId === 'auth' && loggedInUser) {
+        tabId = 'idcard';
+      }
+
+      activeTab = tabId;
+      const views = ['view-display', 'view-jadwal', 'view-registrasi', 'view-admin', 'view-scanner', 'view-auth', 'view-idcard'];
+      views.forEach(v => document.getElementById(v).classList.add('hidden'));
+      document.getElementById("view-" + tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+      if (document.getElementById("nav-" + tabId)) {
+        document.getElementById("nav-" + tabId).classList.add('active');
+      }
+
+      if (tabId === 'registrasi') loadMasterData();
+    }
+
+    // --- PIN & AUTHENTICATION ---
+    function openPinModal() {
+      document.getElementById('pin-input').value = "";
+      document.getElementById('pin-modal').classList.add('show');
+    }
+    function closePinModal() {
+      document.getElementById('pin-modal').classList.remove('show');
+    }
+    function lockAdminSession() {
+      isAdminAuthenticated = false;
+      switchTab('display');
+      showToast("Terkunci", "Sesi Admin diakhiri.", true);
+    }
+    function handlePinSubmit() {
+      const pin = document.getElementById('pin-input').value;
+      if (pin === "1234") {
+        isAdminAuthenticated = true;
+        closePinModal();
+        switchTab('admin');
+        showToast("Akses Diberikan", "Selamat datang, Admin.", true);
+      } else {
+        showToast("Akses Ditolak", "PIN yang Anda masukkan salah.", false);
+        document.getElementById('pin-input').value = "";
+      }
+    }
+
+    // --- PROFILE AUTHENTICATION (LOGIN/REGISTER) ---
+    function toggleAuth(mode) {
+      if (mode === 'login') {
+        document.getElementById('form-login').classList.remove('hidden');
+        document.getElementById('form-register').classList.add('hidden');
+        document.getElementById('btn-tab-login').classList.replace('text-slate-500', 'bg-white');
+        document.getElementById('btn-tab-login').classList.add('shadow-sm', 'text-slate-800');
+        document.getElementById('btn-tab-register').classList.replace('bg-white', 'text-slate-500');
+        document.getElementById('btn-tab-register').classList.remove('shadow-sm', 'text-slate-800');
+      } else {
+        document.getElementById('form-register').classList.remove('hidden');
+        document.getElementById('form-login').classList.add('hidden');
+        document.getElementById('btn-tab-register').classList.replace('text-slate-500', 'bg-white');
+        document.getElementById('btn-tab-register').classList.add('shadow-sm', 'text-slate-800');
+        document.getElementById('btn-tab-login').classList.replace('bg-white', 'text-slate-500');
+        document.getElementById('btn-tab-login').classList.remove('shadow-sm', 'text-slate-800');
+      }
+    }
+
+    function handleLogin() {
+      const id = document.getElementById('login-id').value;
+      if (!id) return showToast("Gagal", "Masukkan ID Petugas", false);
+
+      if (isGoogleEnv()) {
+        google.script.run.withSuccessHandler(res => {
+          if(res.success) { renderIDCard(res.data); }
+          else { showToast("Gagal Login", res.message, false); }
+        }).loginPetugas(id);
+      } else {
+        if(id.toLowerCase().includes("vinc") || id === "101" || id === "NRS-101") {
+          renderIDCard({id: "NRS-101", nama: "Vincent Holmes", alamat: "Los Angeles", tgl_lahir: "1990-05-14", pekerjaan: "Dokter", foto: "https://placehold.co/150x150/1e293b/ffffff?text=VH"});
+        } else {
+          showToast("Gagal", "Mock data: gunakan 'NRS-101'", false);
+        }
+      }
+    }
+
+    function handleRegister() {
+      const data = {
+        nama: document.getElementById('reg-petugas-name').value,
+        alamat: document.getElementById('reg-petugas-address').value,
+        tgl_lahir: document.getElementById('reg-petugas-dob').value,
+        pekerjaan: document.getElementById('reg-petugas-role').value,
+        pin: document.getElementById('reg-petugas-pin').value
+      };
+      
+      const fileInput = document.getElementById('reg-petugas-photo');
+      if(!data.nama || !data.pekerjaan) return showToast("Gagal", "Nama & Pekerjaan wajib diisi!", false);
+      
+      if(fileInput.files.length > 0) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          data.foto = e.target.result;
+          processRegistrationBackend(data);
+        };
+        reader.readAsDataURL(fileInput.files[0]);
+      } else {
+        data.foto = "https://placehold.co/150x150/1e293b/ffffff?text=" + data.nama.substring(0,2).toUpperCase();
+        processRegistrationBackend(data);
+      }
+    }
+
+    function processRegistrationBackend(data) {
+      if(isGoogleEnv()) {
+        google.script.run.withSuccessHandler(res => {
+          if(res.success) { showToast("Berhasil", "Profil terdaftar!", true); renderIDCard(res.data); }
+          else { showToast("Gagal", res.message, false); }
+        }).registerPetugas(data);
+      } else {
+        data.id = "NRS-999";
+        showToast("Berhasil", "Mock Profil dibuat!", true);
+        renderIDCard(data);
+      }
+    }
+
+    function renderIDCard(userData) {
+      loggedInUser = userData;
+      document.getElementById('idcard-name').innerHTML = userData.nama.replace(" ", "<br>");
+      document.getElementById('idcard-role').textContent = userData.pekerjaan;
+      document.getElementById('idcard-id').textContent = userData.id;
+      document.getElementById('idcard-dob').textContent = userData.tgl_lahir;
+      document.getElementById('idcard-address').textContent = userData.alamat;
+      document.getElementById('idcard-photo').src = userData.foto;
+      
+      document.getElementById('qrcode-container').innerHTML = "";
+      new QRCode(document.getElementById('qrcode-container'), {
+          text: "https://script.google.com/macros/s/AKfycb.../exec?id=" + userData.id,
+          width: 100, height: 100, colorDark: "#1e293b", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.H
+      });
+      
+      switchTab('idcard');
+    }
+
+    function logout() {
+      loggedInUser = null;
+      document.getElementById('login-id').value = "";
+      switchTab('display');
+      showToast("Info", "Berhasil Keluar Sesi", true);
+    }
+
+    // --- STREAMING_CHUNK:Data Fetching Logic... ---
+    function refreshData() {
+      loadStatusKamar();
+      loadJadwalPetugas();
+      if(activeTab === 'jadwal') loadJadwalPasien();
+    }
+
+    function loadStatusKamar() {
+      if (isGoogleEnv()) {
+        google.script.run.withSuccessHandler(data => { localKamarData = data; renderRoomGrid(); renderAdminRoomList(); }).getStatusKamar();
+      } else {
+        // 4 DUMMY DATA KAMAR
+        localKamarData = [
+          {id_kamar: "KM-01", nama_kamar: "Kamar Operasi 1", status: "Sedang Operasi", waktu_mulai: "08:00"},
+          {id_kamar: "KM-02", nama_kamar: "Kamar Operasi 2", status: "Tersedia", waktu_mulai: ""},
+          {id_kamar: "KM-03", nama_kamar: "Kamar Operasi 3", status: "Perbaikan", waktu_mulai: ""},
+          {id_kamar: "KM-04", nama_kamar: "Kamar Operasi 4", status: "Sedang Operasi", waktu_mulai: "09:30"}
+        ];
+        renderRoomGrid(); renderAdminRoomList();
+      }
+    }
+
+    function renderRoomGrid() {
+      const grid = document.getElementById('room-grid');
+      let html = ""; let activeCount = 0;
+      
+      localKamarData.forEach(room => {
+        if (room.status === "Sedang Operasi") activeCount++;
+        const isOpt = room.status === "Sedang Operasi";
+        const isFix = room.status === "Perbaikan";
+        
+        const bgColor = isOpt ? 'bg-red-50/50' : (isFix ? 'bg-amber-50/50' : 'bg-white');
+        const borderColor = isOpt ? 'border-red-100' : (isFix ? 'border-amber-200' : 'border-slate-100');
+        const iconColor = isOpt ? 'text-red-500' : (isFix ? 'text-amber-500' : 'text-blue-500');
+        const statusClass = isOpt ? 'bg-red-100 text-red-600' : (isFix ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-600');
+        const statusText = isOpt ? 'Sedang Operasi' : (isFix ? 'Dalam Pemeliharaan' : 'Tersedia');
+        const durationText = isOpt ? `<div class="text-[10px] text-red-400 mt-1 flex items-center font-medium"><i class="fa-regular fa-clock mr-1"></i> <span data-start="${room.waktu_mulai}" class="live-duration">Menghitung...</span></div>` : '';
+
+        html += 
+          '<div class="glass-card rounded-2xl p-4 flex justify-between items-center ' + bgColor + ' border ' + borderColor + ' transition-all">' +
+            '<div class="flex items-center gap-3">' +
+              '<div class="w-10 h-10 rounded-full ' + (isOpt ? 'bg-red-100' : (isFix ? 'bg-amber-100' : 'bg-blue-50')) + ' flex items-center justify-center ' + iconColor + '">' +
+                '<i class="fa-solid fa-bed text-sm"></i>' +
+              '</div>' +
+              '<div>' +
+                '<p class="font-bold text-slate-800 text-sm">' + room.nama_kamar + '</p>' +
+                durationText +
+              '</div>' +
+            '</div>' +
+            '<span class="text-[10px] font-bold px-2.5 py-1 rounded-lg ' + statusClass + '">' + statusText + '</span>' +
+          '</div>';
+      });
+      grid.innerHTML = html;
+      document.getElementById('hero-operating-count').textContent = activeCount;
+      updateLiveDurations();
+    }
+
+    // --- STREAMING_CHUNK:Petugas Data Logic... ---
+    function loadJadwalPetugas() {
+      const keyword = document.getElementById('search-input').value;
+      if (isGoogleEnv()) {
+        google.script.run.withSuccessHandler(res => {
+          localJadwalData = res.data;
+          totalPages = res.totalPages;
+          renderScheduleList();
+        }).getJadwalPetugas(currentPage, limitPerPage, keyword);
+      } else {
+        // 4 DUMMY DATA PETUGAS
+        const allData = [
+          {id_petugas: "NRS-101", nama_petugas: "dr. Ahmad Subagja", peran: "Dokter Bedah", kamar_tugas: "Kamar Operasi 1", status_hadir: "Hadir"},
+          {id_petugas: "NRS-102", nama_petugas: "Ns. Rina Kartika", peran: "Penata Anestesi", kamar_tugas: "Kamar Operasi 1", status_hadir: "Hadir"},
+          {id_petugas: "NRS-103", nama_petugas: "Budi Santoso", peran: "Perawat Instrumen", kamar_tugas: "Kamar Operasi 2", status_hadir: "Belum Hadir"},
+          {id_petugas: "NRS-104", nama_petugas: "dr. Maya Indah", peran: "Dokter Obgyn", kamar_tugas: "Kamar Operasi 4", status_hadir: "Belum Hadir"}
+        ];
+        
+        const filtered = keyword ? allData.filter(p => p.nama_petugas.toLowerCase().includes(keyword.toLowerCase())) : allData;
+        totalPages = Math.ceil(filtered.length / limitPerPage) || 1;
+        localJadwalData = filtered.slice((currentPage-1)*limitPerPage, currentPage*limitPerPage);
+        renderScheduleList();
+      }
+    }
+
+    function renderScheduleList() {
+      const tbody = document.getElementById('schedule-table-body');
+      let html = ""; let hadirCount = 0;
+      
+      localJadwalData.forEach(p => {
+        if(p.status_hadir === "Hadir") hadirCount++;
+        const statusClass = p.status_hadir === "Hadir" ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600';
+        
+        html += 
+          '<tr>' +
+            '<td class="px-3 py-3">' +
+              '<p class="font-bold text-slate-800">' + p.nama_petugas + '</p>' +
+              '<p class="text-[10px] text-slate-400">' + p.id_petugas + '</p>' +
+            '</td>' +
+            '<td class="px-3 py-3 text-slate-600">' + p.peran + '</td>' +
+            '<td class="px-3 py-3 text-slate-600">' + p.kamar_tugas + '</td>' +
+            '<td class="px-3 py-3 text-right">' +
+              '<span class="text-[10px] font-bold px-2 py-1 rounded-md ' + statusClass + '">' + p.status_hadir + '</span>' +
+            '</td>' +
+          '</tr>';
+      });
+      
+      tbody.innerHTML = html || '<tr><td colspan="4" class="text-center py-4 text-slate-400">Tidak ada data</td></tr>';
+      document.getElementById('page-info').textContent = "Hal " + currentPage + " dari " + totalPages;
+      if (!document.getElementById('search-input').value && isGoogleEnv() === false) {
+          document.getElementById('hero-present-count').textContent = hadirCount;
+      }
+    }
+
+    function handleSearch() {
+      currentPage = 1;
+      loadJadwalPetugas();
+    }
+    
+    function changePage(dir) {
+      if ((dir === -1 && currentPage > 1) || (dir === 1 && currentPage < totalPages)) {
+        currentPage += dir;
+        loadJadwalPetugas();
+      }
+    }
+
+    // --- STREAMING_CHUNK:Pasien Data Logic... ---
+    function loadJadwalPasien() {
+      const keyword = document.getElementById('search-pasien').value;
+      if(isGoogleEnv()) {
+        google.script.run.withSuccessHandler(res => {
+          localJadwalPasienData = res; renderPatientList();
+        }).getJadwalPasien(keyword);
+      } else {
+        // 4 DUMMY DATA PASIEN
+        const allPasien = [
+          {no_rm: "RM-001", nama_pasien: "Ny. Siti", usia_jk: "45 Th (P)", tindakan: "Laparoskopi", kamar_tugas: "Kamar Operasi 1", jam_rencana: "08:00 WIB", dokter_operator: "dr. Ahmad", status_operasi: "Selesai"},
+          {no_rm: "RM-002", nama_pasien: "En. Budi", usia_jk: "50 Th (L)", tindakan: "Appendektomi", kamar_tugas: "Kamar Operasi 4", jam_rencana: "09:30 WIB", dokter_operator: "dr. Ahmad", status_operasi: "Sedang Operasi"},
+          {no_rm: "RM-003", nama_pasien: "An. Rizky", usia_jk: "12 Th (L)", tindakan: "Herniotomi", kamar_tugas: "Kamar Operasi 2", jam_rencana: "10:30 WIB", dokter_operator: "dr. Maya", status_operasi: "Terjadwal"},
+          {no_rm: "RM-004", nama_pasien: "Ny. Dewi", usia_jk: "30 Th (P)", tindakan: "Sectio Caesarea", kamar_tugas: "Kamar Operasi 3", jam_rencana: "13:00 WIB", dokter_operator: "dr. Maya", status_operasi: "Terjadwal"}
+        ];
+        localJadwalPasienData = keyword ? allPasien.filter(p => p.nama_pasien.toLowerCase().includes(keyword.toLowerCase())) : allPasien;
+        renderPatientList();
+      }
+    }
+
+    function renderPatientList() {
+      const container = document.getElementById('patient-list');
+      document.getElementById('total-pasien').textContent = localJadwalPasienData.length + " Pasien";
+      let html = "";
+      
+      localJadwalPasienData.forEach(p => {
+        let statusBadge = "";
+        if (p.status_operasi === "Sedang Operasi") statusBadge = '<span class="bg-red-100 text-red-600 px-2 py-0.5 rounded text-[10px] font-bold animate-pulse">Sedang Operasi</span>';
+        else if (p.status_operasi === "Selesai") statusBadge = '<span class="bg-emerald-100 text-emerald-600 px-2 py-0.5 rounded text-[10px] font-bold">Selesai</span>';
+        else statusBadge = '<span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded text-[10px] font-bold">Terjadwal</span>';
+
+        html += 
+          '<div class="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">' +
+             '<div class="flex justify-between items-start mb-2">' +
+                '<div>' +
+                   '<p class="text-[10px] text-blue-500 font-bold">' + p.no_rm + ' &bull; ' + p.kamar_tugas + '</p>' +
+                   '<h3 class="font-bold text-slate-800 text-sm mt-0.5">' + p.nama_pasien + ' <span class="font-normal text-slate-500 text-xs">(' + p.usia_jk + ')</span></h3>' +
+                '</div>' +
+                statusBadge +
+             '</div>' +
+             '<div class="bg-slate-50 rounded-lg p-2.5 mt-2">' +
+                '<p class="text-xs text-slate-800 font-semibold mb-1"><i class="fa-solid fa-notes-medical text-blue-400 w-4"></i> ' + p.tindakan + '</p>' +
+                '<p class="text-[11px] text-slate-500"><i class="fa-solid fa-user-doctor text-slate-400 w-4"></i> ' + p.dokter_operator + ' &bull; <i class="fa-regular fa-clock ml-1"></i> ' + p.jam_rencana + '</p>' +
+             '</div>' +
+          '</div>';
+      });
+      container.innerHTML = html || '<div class="text-center py-6 text-slate-400 text-sm">Data tidak ditemukan</div>';
+    }
+
+    // --- STREAMING_CHUNK:Admin and Registration Logic... ---
+    function renderAdminRoomList() {
+      const list = document.getElementById('admin-room-list');
+      let html = "";
+      localKamarData.forEach(room => {
+        const isTersedia = room.status === "Tersedia";
+        
+        let actions = "";
+        if (isTersedia) {
+          actions = 
+            '<div class="flex gap-1.5">' +
+              '<button onclick="updateRoomStatus(\'' + room.id_kamar + '\', \'Sedang Operasi\')" class="text-[11px] bg-red-50 text-red-600 font-bold px-3 py-1.5 rounded-lg border border-red-100 hover:bg-red-100 transition">Set Operasi</button>' +
+              '<button onclick="updateRoomStatus(\'' + room.id_kamar + '\', \'Perbaikan\')" class="text-[11px] bg-amber-50 text-amber-600 px-2.5 py-1.5 rounded-lg border border-amber-100 hover:bg-amber-100" title="Set Pemeliharaan"><i class="fa-solid fa-wrench"></i></button>' +
+            '</div>';
+        } else {
+          actions = '<button onclick="updateRoomStatus(\'' + room.id_kamar + '\', \'Tersedia\')" class="text-[11px] bg-emerald-50 text-emerald-600 font-bold px-3 py-1.5 rounded-lg border border-emerald-100 hover:bg-emerald-100 transition">Set Tersedia</button>';
+        }
+
+        html += 
+          '<div class="bg-white rounded-xl p-3 border border-slate-100 flex justify-between items-center shadow-sm">' +
+            '<div>' +
+              '<p class="font-bold text-slate-800 text-sm">' + room.nama_kamar + '</p>' +
+              '<p class="text-[10px] text-slate-500 mt-0.5">Status: <span class="font-semibold ' + (isTersedia?'text-emerald-600':(room.status==='Perbaikan'?'text-amber-600':'text-red-600')) + '">' + room.status + '</span></p>' +
+            '</div>' +
+            actions +
+          '</div>';
+      });
+      list.innerHTML = html;
+    }
+
+    function updateRoomStatus(id, newStatus) {
+      if(isGoogleEnv()) {
+        google.script.run.withSuccessHandler(res => {
+          if(res.success) { showToast("Berhasil", "Status diubah", true); loadStatusKamar(); }
+        }).updateStatusKamar(id, newStatus);
+      } else {
+        const idx = localKamarData.findIndex(k => k.id_kamar === id);
+        if(idx !== -1) {
+          localKamarData[idx].status = newStatus;
+          if(newStatus === 'Sedang Operasi') {
+            const now = new Date();
+            localKamarData[idx].waktu_mulai = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+          } else {
+            localKamarData[idx].waktu_mulai = "";
+          }
+          renderRoomGrid(); renderAdminRoomList(); showToast("Berhasil", "Mock Status Diubah", true);
+        }
+      }
+    }
+
+    function loadMasterData() {
+      if(isGoogleEnv()) {
+        google.script.run.withSuccessHandler(res => {
+          populateDropdown('reg-dokter', res.dokter, "Pilih Dokter");
+          populateDropdown('reg-ruangan', res.kamar, "Pilih Ruangan");
+        }).getMasterDataForm();
+      } else {
+        populateDropdown('reg-dokter', ["dr. Ahmad Subagja", "dr. Maya Indah"], "Pilih Dokter (Mock)");
+        populateDropdown('reg-ruangan', ["Kamar Operasi 1", "Kamar Operasi 2"], "Pilih Ruangan (Mock)");
+      }
+    }
+
+    function populateDropdown(id, items, defaultText) {
+      const select = document.getElementById(id);
+      let html = '<option value="">' + defaultText + '</option>';
+      items.forEach(item => { html += '<option value="' + item + '">' + item + '</option>'; });
+      select.innerHTML = html;
+    }
+
+    function submitRegistrasiPasien() {
+      const data = {
+        no_rm: document.getElementById('reg-rm').value,
+        nama_pasien: document.getElementById('reg-nama-pasien').value,
+        umur: document.getElementById('reg-umur').value,
+        jk: document.getElementById('reg-jk').value,
+        dokter_operator: document.getElementById('reg-dokter').value,
+        diagnosa_tindakan: document.getElementById('reg-tindakan').value,
+        kamar_tugas: document.getElementById('reg-ruangan').value,
+        jam_rencana: document.getElementById('reg-jam').value
+      };
+
+      if(!data.no_rm || !data.nama_pasien) return showToast("Gagal", "Nomor RM & Nama Pasien wajib diisi!", false);
+
+      if(isGoogleEnv()) {
+        google.script.run.withSuccessHandler(res => {
+          if(res.success) { showToast("Sukses", res.message, true); switchTab('jadwal'); loadJadwalPasien(); }
+          else { showToast("Gagal", res.message, false); }
+        }).simpanRegistrasiPasien(data);
+      } else {
+        showToast("Sukses", "Mock Pasien Disimpan", true);
+        switchTab('jadwal');
+      }
+    }
+
+    // --- STREAMING_CHUNK:Scanner and Timing Logic... ---
+    function handleManualAbsen() {
+      const input = document.getElementById('manual-id-input').value;
+      if(input) { prosesAbsensi(input); document.getElementById('manual-id-input').value = ""; }
+      else showToast("Gagal", "Masukkan ID", false);
+    }
+
+    function prosesAbsensi(decodedText) {
+      if(isGoogleEnv()) {
+        google.script.run.withSuccessHandler(res => {
+          if(res.success) { showToast("Berhasil", res.message, true); loadJadwalPetugas(); setTimeout(() => switchTab('display'), 2000); }
+          else { showToast("Gagal", res.message, false); }
+        }).prosesAbsenBarcode(decodedText);
+      } else {
+        showToast("Berhasil", "Absen Mock: " + decodedText, true);
+        setTimeout(() => switchTab('display'), 1500);
+      }
+    }
+
+    function updateLiveDurations() {
+      document.querySelectorAll('.live-duration').forEach(el => {
+        const startStr = el.getAttribute('data-start');
+        if (!startStr) return;
+        const parts = startStr.split(':');
+        if(parts.length !== 2) return;
+        const h = Number(parts[0]);
+        const m = Number(parts[1]);
+        const now = new Date();
+        let diffMins = (now.getHours() * 60 + now.getMinutes()) - (h * 60 + m);
+        if (diffMins < 0) diffMins += 24 * 60; 
+        
+        const hrs = Math.floor(diffMins / 60);
+        const mins = diffMins % 60;
+        el.textContent = hrs > 0 ? "Berjalan " + hrs + "j " + mins + "m" : "Berjalan " + mins + " menit";
+      });
+    }
+
+    function startAutoRefresh() {
+      setInterval(updateLiveDurations, 60000);
+      autoRefreshInterval = setInterval(() => {
+        if(activeTab === 'display' || activeTab === 'jadwal') {
+          const ind = document.getElementById('live-indicator');
+          ind.classList.remove('text-emerald-300'); ind.classList.add('text-white');
+          setTimeout(() => { ind.classList.remove('text-white'); ind.classList.add('text-emerald-300'); }, 500);
+          refreshData();
+        }
+      }, 60000);
+    }
+
+    window.onload = function() {
+      refreshData();
+      startAutoRefresh();
+      
+      const idParam = "<?!= typeof autoScannedId !== 'undefined' ? autoScannedId : '' ?>"; 
+      if (idParam && idParam.indexOf("<" + "?") === -1 && idParam.trim() !== "") {
+        setTimeout(() => { switchTab('scanner'); document.getElementById('manual-id-input').value = idParam; handleManualAbsen(); }, 500);
+      }
+    };
+  </script>
+</body>
+</html>
